@@ -3,6 +3,7 @@ import {
   auth,
   newfold,
   installWooCommerce,
+  removeWooCommerce,
   setComingSoonOption,
   navigateToWpAdmin,
   navigateToSettings,
@@ -50,11 +51,25 @@ test.describe('Coming Soon with WooCommerce', () => {
     }
   });
 
-  // Intentionally no afterAll teardown: this is the last coming-soon suite to
-  // run (see numeric filename prefix), and deactivating/uninstalling
-  // WooCommerce here fatals other plugins in the shared brand-plugin test
-  // environment that assume WooCommerce stays active once installed, which
-  // in turn breaks wp-login.php for every test that runs afterward.
+  // Remove WooCommerce once this suite is done. In the brand-plugin CI run every
+  // module's suites share one WordPress install, so leaving WooCommerce active
+  // turns the site into a "store" for whatever runs next (e.g. wp-module-next-steps
+  // swaps its test plan for the Store plan).
+  // Teardown used to be skipped because deactivating WooCommerce fataled a
+  // companion plugin and broke wp-login.php for later tests. The shared
+  // plugin-level uninstallWooCommerce() now also deactivates those
+  // WooCommerce-dependent plugins. Teardown is best-effort so a cleanup problem
+  // never fails this suite.
+  test.afterAll(async () => {
+    if (!wooSupported || typeof removeWooCommerce !== 'function') {
+      return;
+    }
+    try {
+      await removeWooCommerce();
+    } catch (error) {
+      console.warn(`WooCommerce teardown failed: ${error.message}`);
+    }
+  });
 
   test("Replace our admin bar site status badge with WooCommerce's when active", async ({ page }) => {
     // Skip if WooCommerce is not supported in this environment
